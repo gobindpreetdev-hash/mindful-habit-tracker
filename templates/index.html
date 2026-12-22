@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Today{% endblock %}
+{% block content %}
+<section class="welcome-row">
+  <div>
+    <p class="eyebrow">{{ today.strftime("%A, %B") }} {{ today.day }}</p>
+    <h1>A little better,<br><span>one day at a time.</span></h1>
+    <p class="welcome-copy">Show up for yourself in small, meaningful ways.</p>
+  </div>
+  <div class="welcome-art" aria-hidden="true">
+    <span class="sun"></span><span class="leaf leaf-one"></span><span class="leaf leaf-two"></span>
+    <span class="art-caption">grow at your<br>own pace</span>
+  </div>
+</section>
+
+<section class="stats-grid" aria-label="Today's overview">
+  <article class="stat-card stat-progress">
+    <div class="stat-top"><span class="stat-label">Today's progress</span><span class="stat-icon">↗</span></div>
+    <div class="stat-number">{{ completed_count }}<span class="stat-divider">/</span><span class="stat-total">{{ total_habits }}</span></div>
+    <div class="progress-track"><span style="width: {{ progress }}%"></span></div>
+    <p class="stat-foot">{{ progress }}% of your habits completed</p>
+  </article>
+  <article class="stat-card stat-streak">
+    <div class="stat-top"><span class="stat-label">Energy spent</span><span class="stat-icon energy-icon">✳</span></div>
+    <div class="stat-number">{{ energy_spent }}<span class="stat-total"> / {{ 6 }} pts</span></div>
+    <p class="stat-foot">{{ energy_status }}</p>
+    <div class="energy-track"><span style="width: {{ [energy_spent / 6 * 100, 100] | min }}%"></span></div>
+  </article>
+  <article class="stat-card stat-week">
+    <div class="stat-top"><span class="stat-label">This week</span><span class="stat-icon">⌁</span></div>
+    <div class="week-chart" aria-label="Completions over the last seven days">
+      {% for day in week %}
+        <div class="week-day">
+          <div class="bar-wrap"><span class="week-bar {% if day.count %}has-value{% endif %}" style="height: {{ (day.count / max_weekly_count * 100) if max_weekly_count else 8 }}%"></span></div>
+          <span class="day-label">{{ day.label }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </article>
+</section>
+
+<section class="content-grid">
+  <div class="habits-panel panel">
+    <div class="panel-heading">
+      <div><p class="eyebrow">YOUR ROUTINE</p><h2>Today's habits</h2></div>
+      <span class="habit-count">{{ completed_count }} of {{ total_habits }} done</span>
+    </div>
+
+    {% if habits %}
+      <div class="habit-list">
+        {% for habit in habits %}
+          <article class="habit-row {% if habit.completion_id %}is-complete{% endif %}">
+            <form method="post" action="{{ url_for('toggle_completion', habit_id=habit.id) }}" class="completion-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="check-button" type="submit" aria-label="{% if habit.completion_id %}Undo {{ habit.name }}{% else %}Mark {{ habit.name }} complete{% endif %}">
+                {% if habit.completion_id %}<span aria-hidden="true">✓</span>{% endif %}
+              </button>
+            </form>
+            <div class="habit-main">
+              <h3>{{ habit.name }}</h3>
+              <p>{{ habit.energy_cost }} energy point{% if habit.energy_cost != 1 %}s{% endif %}
+                {% if habit.streak %}<span class="streak-label">· {{ habit.streak }} day streak</span>{% endif %}
+              </p>
+            </div>
+            {% if habit.completion_id %}
+              <span class="done-label">Done for today</span>
+            {% else %}
+              <span class="habit-arrow" aria-hidden="true">↗</span>
+            {% endif %}
+            <form method="post" action="{{ url_for('archive_habit', habit_id=habit.id) }}" class="archive-form" onsubmit="return confirm('Archive {{ habit.name }}? Its history will be kept.');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="archive-button" type="submit" aria-label="Archive {{ habit.name }}" title="Archive habit">×</button>
+            </form>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state"><span class="empty-icon">✿</span><h3>Your next chapter starts here.</h3><p>Add a habit below to begin your routine.</p></div>
+    {% endif %}
+
+    <form class="add-habit-form" method="post" action="{{ url_for('add_habit') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label class="sr-only" for="habit-name">New habit name</label>
+      <input id="habit-name" name="name" type="text" maxlength="50" placeholder="Add a new habit…" required>
+      <label class="sr-only" for="energy-cost">Energy cost</label>
+      <select id="energy-cost" name="energy_cost" aria-label="Energy cost">
+        <option value="1">1 pt</option><option value="2">2 pts</option><option value="3" selected>3 pts</option>
+        <option value="4">4 pts</option><option value="5">5 pts</option><option value="6">6 pts</option>
+      </select>
+      <button class="add-button" type="submit"><span aria-hidden="true">+</span> Add habit</button>
+    </form>
+    <p class="form-hint">Energy points are just a gentle pacing guide, not a limit.</p>
+  </div>
+
+  <aside class="side-column">
+    <section class="quote-card">
+      <span class="quote-mark" aria-hidden="true">“</span>
+      <blockquote>You don't have to see the whole staircase, just take the first step.</blockquote>
+      <p>— Martin Luther King Jr.</p>
+      <span class="quote-sprout" aria-hidden="true">✳</span>
+    </section>
+
+    <section class="recent-panel panel">
+      <div class="panel-heading compact-heading"><div><p class="eyebrow">LOOKING BACK</p><h2>Recent activity</h2></div></div>
+      {% if recent_completions %}
+        <ul class="activity-list">
+          {% for completion in recent_completions %}
+            <li><span class="activity-check">✓</span><span class="activity-name">{{ completion.name }}</span><span class="activity-date">{% if completion.completed_on == today.isoformat() %}Today{% else %}{{ completion.completed_on[5:] }}{% endif %}</span></li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="activity-empty">Your completed habits will show up here.</p>
+      {% endif %}
+    </section>
+  </aside>
+</section>
+{% endblock %}
